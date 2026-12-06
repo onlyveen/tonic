@@ -234,6 +234,14 @@ h1, h2, p { margin: 0; }
 .piano .kd.on { fill: #fff; }
 .piano .pl { font-family: var(--font-mono); font-size: 10.5px; fill: #3b3b3b; text-anchor: middle; }
 .piano .pl.in { fill: #fff; font-weight: 500; }
+.piano .bl { font-family: var(--font-mono); font-size: 8.5px; font-weight: 500; fill: #fff; text-anchor: middle; }
+/* Keys sounding right now, when a scale or chord plays */
+.piano .w.hit { fill: var(--ink); }
+.piano .b.hit { fill: #fff; stroke: var(--red); stroke-width: 2; }
+.piano .b.hit + .kd.on, .piano .b.hit + .kd + .bl { fill: var(--red); }
+.piano.mini { margin-top: 0; }
+.piano.mini .pl { font-size: 12px; }
+.piano.mini .bl { font-size: 10px; }
 
 .about summary { list-style: none; display: flex; align-items: center; justify-content: space-between; cursor: pointer; min-height: 32px; }
 .about summary::-webkit-details-marker { display: none; }
@@ -259,7 +267,7 @@ h1, h2, p { margin: 0; }
 .seg button[aria-pressed="true"] .sp { color: #5f5f5f; }
 .seg .sp b { font-weight: 500; color: var(--signal); }
 
-/* ---------- Chord chart (fourth pad) ---------- */
+/* ---------- Scales / Chords chart (last two pads) ---------- */
 .app.chart-open .top, .app.chart-open .deck { display: none; }
 .chart-head {
   background: var(--paper); color: var(--ink);
@@ -279,61 +287,44 @@ h1, h2, p { margin: 0; }
 .toggle button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .toggle button:focus-visible { outline: 2px solid var(--signal); outline-offset: -4px; }
 
-.chart-body { padding: 22px max(14px, env(safe-area-inset-right)) 18px max(14px, env(safe-area-inset-left)); display: grid; gap: 12px; }
-/* Readout of the last tapped chord; stays in view while the table scrolls */
-.chart-now {
-  position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 2;
-  min-height: 52px; padding: 10px 14px; border-radius: 16px;
-  background: #2e2e2e; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.8);
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px;
-  font-size: 14px; line-height: 1.4; color: var(--grey-soft);
+/* Key picker for the chords view: 12 keys in two rows */
+.keypick { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 2px; }
+.keypick button {
+  position: relative; min-height: 44px; padding: 0; border: 1.5px solid #cfcfcf; border-radius: 10px;
+  background: #fff; color: var(--ink); font: 500 15px/1 var(--font-body); cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
 }
-.chart-now b { font: 400 23px/1.15 var(--font-display); color: #fff; }
-.chart-now .cn-notes { font: 500 14px var(--font-mono); color: #fff; }
-.chart-now .cn-where { font: 400 12px var(--font-mono); color: var(--grey-soft); }
-.chart-card { background: var(--card); border-radius: 22px; padding: 12px 8px 10px; }
-.chart-grid { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
-.chart-grid thead th { padding: 0 0 8px; font: italic 400 17px/1 var(--font-display); color: var(--signal); text-align: center; }
-.chart-grid tbody th, .chart-grid td { padding: 3px 2px; font-weight: inherit; }
-.chart-grid tbody tr > :first-child { padding-left: 4px; border-radius: 12px 0 0 12px; }
-.chart-grid tbody tr > :last-child { padding-right: 4px; border-radius: 0 12px 12px 0; }
-.chart-grid tr.here > * { background: rgba(255, 255, 255, 0.18); }
-.cc {
-  width: 100%; min-height: 40px; padding: 0 1px; border: 0; border-radius: 10px; cursor: pointer;
-  background: #ececec; color: var(--ink); font: 500 14px/1 var(--font-body); white-space: nowrap;
-  transition: background-color 0.15s, color 0.15s, transform 0.08s;
-}
-.cc.key { background: var(--red); color: #fff; }
-.cc:active { transform: scale(0.95); }
-.cc.playing { background: var(--signal); color: #fff; }
-.cc.key.playing { background: #fff; color: var(--red); }
-.cc:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-/* Chords / Scales switch in the chart's top bar */
-.tabs { justify-self: center; display: inline-grid; grid-template-columns: repeat(2, auto); gap: 2px; padding: 3px; border-radius: 999px; background: #e3e3e3; }
-.tabs button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #4a4a4a; font: 500 12px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
-.tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-.tabs button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.keypick button:hover { border-color: var(--ink); }
+.keypick button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+.keypick button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+/* Small dot: the key Tonic found */
+.keypick button.found::after { content: ""; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--signal); }
+.keypick button.found[aria-pressed="true"]::after { background: #fff; }
 
-/* Scales: one tappable row per key, laid out on the same 7 columns as the chords */
-.scale-head, .scale-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.scale-head { gap: 4px; padding: 0 4px 8px; text-align: center; font: italic 400 17px/1 var(--font-display); color: var(--signal); }
-.scale-list { list-style: none; margin: 0; padding: 0; }
-.scale-row { width: 100%; gap: 4px; padding: 3px 4px; border: 0; border-radius: 12px; background: transparent; color: inherit; cursor: pointer; transition: background-color 0.15s; }
-.scale-row:hover { background: rgba(255, 255, 255, 0.06); }
-.scale-row:active .nt { transform: scale(0.97); }
-.scale-row:focus-visible { outline: 2px solid var(--signal); outline-offset: 0; }
-.scale-list li.here .scale-row { background: rgba(255, 255, 255, 0.18); }
-.nt {
-  min-height: 40px; display: grid; place-items: center; border-radius: 10px;
-  background: #ececec; color: var(--ink); font: 500 14px/1 var(--font-body); white-space: nowrap;
-  transition: background-color 0.12s, color 0.12s, transform 0.08s;
+.chart-body { padding: 22px max(14px, env(safe-area-inset-right)) 18px max(14px, env(safe-area-inset-left)); display: grid; gap: 12px; }
+.chart-now { font-size: 14px; line-height: 1.45; color: var(--grey-soft); padding: 0 4px; }
+.chart-now b { font-weight: 500; color: #fff; }
+
+/* One card per scale or chord: name, notes, and a keyboard with its keys lit */
+.kcards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.kcards li { display: grid; }
+.kcard {
+  width: 100%; display: grid; gap: 10px; padding: 12px 12px 12px; text-align: left;
+  border: 0; border-radius: 20px; background: var(--card); color: #fff; cursor: pointer;
+  transition: box-shadow 0.15s, transform 0.08s;
 }
-.nt.key { background: var(--red); color: #fff; }
-.nt.on { background: var(--signal); color: #fff; }
-.nt.key.on { background: #fff; color: var(--red); }
+.kcard:active { transform: scale(0.99); }
+.kcard:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.kcard.here { box-shadow: inset 0 0 0 2px #fff; }
+.kcard.playing { box-shadow: inset 0 0 0 2px var(--signal); }
+.kc-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 0 2px; }
+.kc-rn { flex: none; min-width: 34px; font: italic 400 22px/1 var(--font-display); color: var(--signal); }
+.kc-name { font: 400 17px/1.25 var(--font-mono); color: #fff; }
+.kc-tag { flex: none; padding: 2px 7px; border-radius: 999px; background: #fff; color: var(--ink); font: 500 10px/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; align-self: center; }
+.kc-notes { margin-left: auto; text-align: right; font: 400 13px/1.3 var(--font-mono); color: var(--grey-soft); }
+.kc-sub { display: block; font: 400 12px/1.3 var(--font-mono); color: var(--grey); padding: 0 2px; margin-top: -4px; }
 
 .chart-legend { font-size: 13.5px; line-height: 1.45; color: var(--grey); padding: 0 4px; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* ---------- Update toast ---------- */
 .toast {
@@ -358,7 +349,7 @@ h1, h2, p { margin: 0; }
 /* ---------- Transport ---------- */
 .transport {
   position: sticky; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
   padding: 18px max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   background: linear-gradient(to top, var(--black) 72%, rgba(10, 10, 10, 0));
   margin-top: auto;
