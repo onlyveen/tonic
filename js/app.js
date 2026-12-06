@@ -253,45 +253,61 @@ function drawRecord(analysis, desc, tuning) {
 
 /* ---------- Piano ---------- */
 
-const pianoKeys = [];
-function buildPiano() {
-  const root = $('piano');
-  const W = 28, H = 110;
+// Two octaves from C. Lit keys show their note name; a dot marks the home note (or a chord's root).
+const MAIN_KEYS = { H: 110, BH: 68, wDot: 80, wLabel: 100, bDot: 46, bLabel: 60 };
+const MINI_KEYS = { H: 87, BH: 54, wDot: 59, wLabel: 78, bDot: 32, bLabel: 46 };
+
+function makeKeys(root, { H, BH, wDot, wLabel, bDot, bLabel }) {
+  const W = 28;
+  const keys = [];
   const whitePcs = [0, 2, 4, 5, 7, 9, 11];
   for (let o = 0; o < 2; o++) {
     whitePcs.forEach((pc, i) => {
       const x = 0.5 + (o * 7 + i) * W;
       const rect = svg('rect', { x, y: 0.5, width: W, height: H, rx: 4, class: 'w' }, root);
-      const dot = svg('circle', { cx: x + W / 2, cy: H - 30, r: 3, class: 'kd' }, root);
-      const label = svg('text', { x: x + W / 2, y: H - 10, class: 'pl' }, root);
-      pianoKeys.push({ pc, idx: o * 12 + pc, rect, dot, label, white: true });
+      const dot = svg('circle', { cx: x + W / 2, cy: wDot, r: 3, class: 'kd' }, root);
+      const label = svg('text', { x: x + W / 2, y: wLabel, class: 'pl' }, root);
+      keys.push({ pc, idx: o * 12 + pc, rect, dot, label, white: true });
     });
   }
   for (let o = 0; o < 2; o++) {
     [[1, 1], [3, 2], [6, 4], [8, 5], [10, 6]].forEach(([pc, after]) => {
       const x = 0.5 + (o * 7 + after) * W - 9;
-      const rect = svg('rect', { x, y: 0.5, width: 18, height: 68, rx: 3, class: 'b' }, root);
-      const dot = svg('circle', { cx: x + 9, cy: 56, r: 3, class: 'kd' }, root);
-      pianoKeys.push({ pc, idx: o * 12 + pc, rect, dot, white: false });
+      const rect = svg('rect', { x, y: 0.5, width: 18, height: BH, rx: 3, class: 'b' }, root);
+      const dot = svg('circle', { cx: x + 9, cy: bDot, r: 3, class: 'kd' }, root);
+      const label = svg('text', { x: x + 9, y: bLabel, class: 'bl' }, root);
+      keys.push({ pc, idx: o * 12 + pc, rect, dot, label, white: false });
     });
+  }
+  return keys;
+}
+
+/** run: key index (0–23) → note name to light; dots: key indexes that get a dot. */
+function paintKeys(keys, run, dots) {
+  for (const k of keys) {
+    const lit = run.has(k.idx);
+    k.rect.setAttribute('class', (k.white ? 'w' : 'b') + (lit ? ' in' : ''));
+    k.dot.setAttribute('class', dots.has(k.idx) ? 'kd on' : 'kd');
+    k.label.textContent = lit ? run.get(k.idx) : '';
+    if (k.white) k.label.setAttribute('class', lit ? 'pl in' : 'pl');
   }
 }
 
-// Plain black-and-white keyboard. Only one run of the scale lights up: the 8 keys from the
-// home note up to the same note an octave higher. Both home notes get a dot.
-function drawPiano(desc) {
+/** One run of the scale: the 8 keys from the home note up to the same note an octave higher. */
+function scaleRun(desc) {
   const steps = SCALES[desc.scaleId].steps;
   const run = new Map(steps.map((st, i) => [desc.tonic + st, desc.notes[i].name]));
   run.set(desc.tonic + 12, desc.notes[0].name);
-  for (const k of pianoKeys) {
-    const lit = run.has(k.idx);
-    k.rect.setAttribute('class', (k.white ? 'w' : 'b') + (lit ? ' in' : ''));
-    k.dot.setAttribute('class', k.idx === desc.tonic || k.idx === desc.tonic + 12 ? 'kd on' : 'kd');
-    if (k.label) {
-      k.label.textContent = lit ? run.get(k.idx) : '';
-      k.label.setAttribute('class', lit ? 'pl in' : 'pl');
-    }
-  }
+  return run;
+}
+
+const pianoKeys = [];
+function buildPiano() {
+  pianoKeys.push(...makeKeys($('piano'), MAIN_KEYS));
+}
+
+function drawPiano(desc) {
+  paintKeys(pianoKeys, scaleRun(desc), new Set([desc.tonic, desc.tonic + 12]));
 }
 
 /* ---------- Readout ---------- */
@@ -833,193 +849,226 @@ async function copyResult() {
   }
 }
 
-/* ---------- Chart: the basic chords and scales of every major and minor key ---------- */
+/* ---------- Chart: scales and chords of every major and minor key, on keyboards ---------- */
 
 const QUALITY_WORD = { maj: 'major', min: 'minor', dim: 'diminished', aug: 'augmented' };
 const CHART_TEXT = {
-  chords: {
-    title: 'Chords in every key',
-    lead: 'The seven basic chords that belong to each key, one key per row.',
-    hint: 'Tap a chord to hear it and see its notes.',
-    legend: {
-      major: "The red column is each key's home chord. Capital numerals are major chords, lowercase are minor, and ° is diminished. Most songs in a major key use I, IV, V and vi.",
-      minor: "The red column is each key's home chord. Capital numerals are major chords, lowercase are minor, and ° is diminished. Most songs in a minor key use i, iv, v, ♭VI and ♭VII, often with a major V.",
-    },
-  },
   scales: {
     title: 'Scales in every key',
-    lead: 'The seven notes of each key, one key per row. Tap a row to hear the scale.',
-    hint: 'Tap a scale to hear it and see its step pattern.',
+    lead: 'The seven notes of each key, lit on a keyboard.',
+    hint: 'Tap a scale to hear it.',
     legend: {
-      major: "The red column is each key's home note, and the numbers are scale degrees. Every major scale steps whole, whole, half, whole, whole, whole, half (W W H W W W H).",
-      minor: "The red column is each key's home note, and the numbers are scale degrees. Every natural minor scale steps whole, half, whole, whole, half, whole, whole (W H W W H W W). Raise the 7th to get harmonic minor.",
+      major: 'The dots mark the home note. Every major scale steps whole, whole, half, whole, whole, whole, half (W W H W W W H).',
+      minor: 'The dots mark the home note. Every natural minor scale steps whole, half, whole, whole, half, whole, whole (W H W W H W W). Raise the 7th to get harmonic minor.',
+    },
+  },
+  chords: {
+    title: 'Chords in every key',
+    lead: 'Pick a key to see its seven basic chords on a keyboard.',
+    hint: 'Tap a chord to hear it.',
+    legend: {
+      major: "The dot marks each chord's root. Capital numerals are major chords, lowercase are minor, and ° is diminished. Most songs in a major key use I, IV, V and vi.",
+      minor: "The dot marks each chord's root. Capital numerals are major chords, lowercase are minor, and ° is diminished. Most songs in a minor key use i, iv, v, ♭VI and ♭VII, often with a major V.",
     },
   },
 };
-const chart = { open: false, view: 'chords', quality: 'major', rows: [], tapped: false, timers: [], running: null };
+const SCALE_STEP = 0.24; // seconds between notes, as in the main Play button
+const chart = { open: false, view: 'scales', quality: 'major', key: 0, rows: [], picks: [], timers: [], hits: [], playing: null };
 
-const chartChordName = (c) => (c.quality === 'dim' ? c.name.replace(/dim$/, '°') : c.name);
+function miniKeyboard() {
+  const kb = document.createElementNS(NS, 'svg');
+  kb.setAttribute('viewBox', '0 0 393 88');
+  kb.setAttribute('class', 'piano mini');
+  kb.setAttribute('aria-hidden', 'true');
+  return { kb, keys: makeKeys(kb, MINI_KEYS) };
+}
 
 function buildChart() {
   const { view, quality: q } = chart;
   const text = CHART_TEXT[view];
-  $('view-chords').setAttribute('aria-pressed', String(view === 'chords'));
-  $('view-scales').setAttribute('aria-pressed', String(view === 'scales'));
   $('chart-major').setAttribute('aria-pressed', String(q === 'major'));
   $('chart-minor').setAttribute('aria-pressed', String(q === 'minor'));
   $('chart-title').textContent = text.title;
   $('chart-lead').textContent = text.lead;
   $('chart-legend').textContent = text.legend[q];
-  $('chord-grid').hidden = view !== 'chords';
-  $('scale-chart').hidden = view !== 'scales';
-  stopScaleRun();
+  $('keypick').hidden = view !== 'chords';
+  stopRun();
   chart.rows = [];
-  chart.tapped = false;
-  if (view === 'chords') buildChordRows(q);
-  else buildScaleRows(q);
+  chart.picks = [];
+  if (view === 'scales') buildScaleCards(q);
+  else { buildKeyPicker(q); buildChordCards(); }
   markChartKey();
 }
 
-function buildChordRows(q) {
-  $('chart-caption').textContent = `Basic chords in each ${q} key`;
-  const head = $('chart-headrow');
-  head.replaceChildren();
-  describe(0, q).chords.forEach((c) => {
-    const th = el('th', '', c.roman);
-    th.scope = 'col';
-    head.append(th);
-  });
-  const body = $('chart-rows');
-  body.replaceChildren();
-  for (let t = 0; t < 12; t++) {
-    const desc = describe(t, q);
-    const tr = el('tr');
-    desc.chords.forEach((c, i) => {
-      const cell = el(i === 0 ? 'th' : 'td');
-      if (i === 0) cell.scope = 'row';
-      const b = el('button', i === 0 ? 'cc key' : 'cc', chartChordName(c));
-      b.type = 'button';
-      b.setAttribute('aria-label', `${desc.notes[i].name} ${QUALITY_WORD[c.quality]}, ${c.roman} in ${desc.title}`);
-      b.addEventListener('click', () => tapChartChord(desc, c, i, b));
-      cell.append(b);
-      tr.append(cell);
-    });
-    body.append(tr);
-    chart.rows.push({ tonic: t, row: tr });
-  }
-}
-
-function buildScaleRows(q) {
-  $('scale-degrees').replaceChildren(...describe(0, q).notes.map((n) => el('span', '', n.degree)));
-  const list = $('scale-rows');
+function buildScaleCards(q) {
+  const list = $('chart-cards');
   list.replaceChildren();
   for (let t = 0; t < 12; t++) {
     const desc = describe(t, q);
+    const { kb, keys } = miniKeyboard();
+    paintKeys(keys, scaleRun(desc), new Set([t, t + 12]));
+    const card = el('button', 'kcard');
+    card.type = 'button';
+    card.setAttribute('aria-label', `Play the ${desc.title} scale: ${desc.notes.map((n) => n.name).join(', ')}`);
+    const tag = el('span', 'kc-tag', 'Found');
+    tag.hidden = true;
+    const head = el('span', 'kc-head');
+    head.append(el('span', 'kc-name', desc.title), tag, el('span', 'kc-notes', `${desc.sibling.label} ${desc.sibling.name}`));
+    card.append(head, kb);
+    card.addEventListener('click', () => tapScale(desc, keys, card));
     const li = el('li');
-    const b = el('button', 'scale-row');
-    b.type = 'button';
-    b.setAttribute('aria-label', `Play the ${desc.title} scale: ${desc.notes.map((n) => n.name).join(', ')}`);
-    const chips = desc.notes.map((n, i) => el('span', i === 0 ? 'nt key' : 'nt', n.name));
-    b.append(...chips);
-    b.addEventListener('click', () => tapScale(desc, chips));
-    li.append(b);
+    li.append(card);
     list.append(li);
-    chart.rows.push({ tonic: t, row: li });
+    chart.rows.push({ tonic: t, card, tag });
   }
 }
 
-function tapChartChord(desc, c, i, button) {
+function buildKeyPicker(q) {
+  const wrap = $('keypick');
+  wrap.replaceChildren();
+  for (let t = 0; t < 12; t++) {
+    const desc = describe(t, q);
+    const b = el('button', '', desc.tonicName + (q === 'minor' ? 'm' : ''));
+    b.type = 'button';
+    b.setAttribute('aria-label', desc.title);
+    b.setAttribute('aria-pressed', String(t === chart.key));
+    b.addEventListener('click', () => {
+      if (chart.key === t) return;
+      chart.key = t;
+      for (const p of chart.picks) p.b.setAttribute('aria-pressed', String(p.tonic === t));
+      buildChordCards();
+      markChartKey();
+    });
+    wrap.append(b);
+    chart.picks.push({ tonic: t, b });
+  }
+}
+
+function buildChordCards() {
+  stopRun();
+  const desc = describe(chart.key, chart.quality);
   const n = desc.notes;
-  const triad = [n[i], n[(i + 2) % 7], n[(i + 4) % 7]].map((x) => x.name).join(' · ');
-  $('chart-now').replaceChildren(
-    el('b', '', `${n[i].name} ${QUALITY_WORD[c.quality]}`),
-    el('span', 'cn-notes', triad),
-    el('span', 'cn-where', `${c.roman} in ${desc.title}`),
-  );
-  chart.tapped = true;
-  playChord(desc, c, button);
-}
-
-const SCALE_STEP = 0.24; // seconds between notes, as in the main Play button
-
-function tapScale(desc, chips) {
-  stopScaleRun();
-  const steps = SCALES[desc.scaleId].steps;
-  const pattern = steps.map((s, i) => ((i < 6 ? steps[i + 1] : 12) - s === 1 ? 'H' : 'W')).join(' ');
-  $('chart-now').replaceChildren(
-    el('b', '', `${desc.title} scale`),
-    el('span', 'cn-notes', desc.notes.map((n) => n.name).join(' ')),
-    el('span', 'cn-where', `${pattern} · ${desc.sibling.label.toLowerCase()} ${desc.sibling.name}`),
-  );
-  chart.tapped = true;
-  const base = tonicMidi(desc);
-  play([...steps.map((s) => base + s), base + 12], SCALE_STEP, 0.55);
-  // Light each note as it sounds; the octave on top lights the home note again.
-  chart.running = chips;
-  [0, 1, 2, 3, 4, 5, 6, 0].forEach((ci, k) => {
-    chart.timers.push(setTimeout(() => {
-      chips.forEach((c) => c.classList.remove('on'));
-      chips[ci].classList.add('on');
-    }, 30 + k * SCALE_STEP * 1000));
+  const list = $('chart-cards');
+  list.replaceChildren();
+  desc.chords.forEach((c, i) => {
+    const names = [n[i], n[(i + 2) % 7], n[(i + 4) % 7]].map((x) => x.name);
+    const r = (desc.tonic + c.rootStep) % 12;
+    const idx = [r, r + c.intervals[1], r + c.intervals[2]];
+    const { kb, keys } = miniKeyboard();
+    paintKeys(keys, new Map(idx.map((k, j) => [k, names[j]])), new Set([r]));
+    const card = el('button', 'kcard');
+    card.type = 'button';
+    card.setAttribute('aria-label', `Play ${n[i].name} ${QUALITY_WORD[c.quality]}, the ${c.roman} chord in ${desc.title}: ${names.join(', ')}`);
+    const head = el('span', 'kc-head');
+    head.append(el('span', 'kc-rn', c.roman), el('span', 'kc-name', c.name), el('span', 'kc-notes', names.join(' · ')));
+    card.append(head, kb);
+    card.addEventListener('click', () => tapChord(desc, c, keys, idx, card));
+    const li = el('li');
+    li.append(card);
+    list.append(li);
   });
-  chart.timers.push(setTimeout(stopScaleRun, 30 + 8 * SCALE_STEP * 1000 + 250));
 }
 
-function stopScaleRun() {
+function setHits(keys, idxs) {
+  for (const k of chart.hits) k.rect.classList.remove('hit');
+  chart.hits = keys.filter((k) => idxs.includes(k.idx));
+  for (const k of chart.hits) k.rect.classList.add('hit');
+}
+
+function stopRun() {
   chart.timers.forEach(clearTimeout);
   chart.timers = [];
-  if (chart.running) chart.running.forEach((c) => c.classList.remove('on'));
-  chart.running = null;
+  for (const k of chart.hits) k.rect.classList.remove('hit');
+  chart.hits = [];
+  if (chart.playing) chart.playing.classList.remove('playing');
+  chart.playing = null;
 }
 
-/** Highlight the row of the key Tonic found (plain major or minor only: modes have other chords). */
+function tapScale(desc, keys, card) {
+  stopRun();
+  const steps = SCALES[desc.scaleId].steps;
+  const base = tonicMidi(desc);
+  play([...steps.map((s) => base + s), base + 12], SCALE_STEP, 0.55);
+  card.classList.add('playing');
+  chart.playing = card;
+  // Each key lights up as it sounds, up to the home note an octave higher.
+  const order = [...steps.map((s) => desc.tonic + s), desc.tonic + 12];
+  order.forEach((idx, k) => chart.timers.push(setTimeout(() => setHits(keys, [idx]), 30 + k * SCALE_STEP * 1000)));
+  chart.timers.push(setTimeout(stopRun, 30 + order.length * SCALE_STEP * 1000 + 200));
+}
+
+function tapChord(desc, c, keys, idx, card) {
+  stopRun();
+  const root = tonicMidi(desc) + c.rootStep - 12;
+  play([root - 12, root, root + c.intervals[1], root + c.intervals[2], root + 12], 0.018, 1.5);
+  card.classList.add('playing');
+  chart.playing = card;
+  setHits(keys, idx);
+  chart.timers.push(setTimeout(stopRun, 1500));
+}
+
+const foundKey = () => {
+  const d = state.current && state.current.desc;
+  return d && (d.scaleId === 'major' || d.scaleId === 'minor') ? d : null;
+};
+
+/** Mark the key Tonic found (plain major or minor only: modes have other notes and chords). */
 function markChartKey() {
-  if (!chart.rows.length) return;
-  const d = state.current && state.current.desc;
-  const plain = d && (d.scaleId === 'major' || d.scaleId === 'minor');
-  const hit = plain && d.quality === chart.quality ? d.tonic : -1;
-  for (const r of chart.rows) r.row.classList.toggle('here', r.tonic === hit);
-  if (!chart.tapped) {
-    const what = chart.view === 'chords' ? 'a chord' : 'a scale';
-    $('chart-now').textContent = hit >= 0
-      ? `Highlighted: ${d.title}, the key Tonic found. Tap ${what} to hear it.`
-      : CHART_TEXT[chart.view].hint;
+  const d = foundKey();
+  const hit = d && d.quality === chart.quality ? d.tonic : -1;
+  for (const r of chart.rows) {
+    r.card.classList.toggle('here', r.tonic === hit);
+    r.tag.hidden = r.tonic !== hit;
+  }
+  for (const p of chart.picks) p.b.classList.toggle('found', p.tonic === hit);
+  const now = $('chart-now');
+  now.replaceChildren();
+  if (hit >= 0) now.append(el('b', '', `Tonic found ${d.title}.`), ' ');
+  now.append(CHART_TEXT[chart.view].hint);
+}
+
+function updatePads() {
+  for (const [id, view] of [['scales-btn', 'scales'], ['chords-btn', 'chords']]) {
+    const on = chart.open && chart.view === view;
+    $(id).classList.toggle('active', on);
+    $(id).setAttribute('aria-pressed', String(on));
   }
 }
 
-function setChart(open) {
-  if (chart.open === open) return;
-  chart.open = open;
-  $('app').classList.toggle('chart-open', open);
-  $('chart').hidden = !open;
-  const pad = $('chart-btn');
-  pad.classList.toggle('active', open);
-  pad.setAttribute('aria-pressed', String(open));
-  if (!open) { stopScaleRun(); return; }
-  // Open on the table of the key Tonic found, if it found a plain major or minor key.
-  const d = state.current && state.current.desc;
-  const q = d && (d.scaleId === 'major' || d.scaleId === 'minor') ? d.quality : chart.quality;
-  if (q !== chart.quality || !chart.rows.length) {
-    chart.quality = q;
-    buildChart();
-  } else {
-    markChartKey();
+/** Scales and Chords pads: open that view, switch to it, or close it if it's already showing. */
+function showChart(view) {
+  if (chart.open && chart.view === view) { closeChart(); return; }
+  if (!chart.open) {
+    // Start on the key Tonic found, if any.
+    const d = foundKey();
+    if (d) { chart.quality = d.quality; chart.key = d.tonic; }
   }
+  chart.open = true;
+  chart.view = view;
+  $('app').classList.add('chart-open');
+  $('chart').hidden = false;
+  updatePads();
+  buildChart();
   window.scrollTo(0, 0);
   $('chart-title').focus({ preventScroll: true });
-  const here = chart.rows.find((r) => r.row.classList.contains('here'));
-  if (here) requestAnimationFrame(() => here.row.scrollIntoView({ block: 'center' }));
+  const here = chart.rows.find((r) => r.card.classList.contains('here'));
+  if (here) requestAnimationFrame(() => here.card.scrollIntoView({ block: 'center' }));
+}
+
+function closeChart(returnFocus) {
+  if (!chart.open) return;
+  const view = chart.view;
+  chart.open = false;
+  stopRun();
+  $('app').classList.remove('chart-open');
+  $('chart').hidden = true;
+  updatePads();
+  if (returnFocus) $(view === 'scales' ? 'scales-btn' : 'chords-btn').focus();
 }
 
 function setChartQuality(q) {
   if (q === chart.quality) return;
   chart.quality = q;
-  buildChart();
-}
-
-function setChartView(v) {
-  if (v === chart.view) return;
-  chart.view = v;
   buildChart();
 }
 
@@ -1045,7 +1094,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 window.addEventListener('appinstalled', () => { $('install').hidden = true; });
 
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 
 /* Updates: a new service worker installs in the background and waits; we offer Refresh. */
 function showUpdateToast(worker) {
@@ -1118,17 +1167,16 @@ function init() {
 
   $('listen').addEventListener('click', () => {
     if (state.mode === 'listening') stopListening();
-    else if (state.mode === 'idle') { setChart(false); startListening(); }
+    else if (state.mode === 'idle') { closeChart(); startListening(); }
   });
-  $('pick').addEventListener('click', () => { setChart(false); $('file').click(); });
-  $('chart-btn').addEventListener('click', () => setChart(!chart.open));
-  $('chart-close').addEventListener('click', () => { setChart(false); $('chart-btn').focus(); });
+  $('pick').addEventListener('click', () => { closeChart(); $('file').click(); });
+  $('scales-btn').addEventListener('click', () => showChart('scales'));
+  $('chords-btn').addEventListener('click', () => showChart('chords'));
+  $('chart-close').addEventListener('click', () => closeChart(true));
   $('chart-major').addEventListener('click', () => setChartQuality('major'));
   $('chart-minor').addEventListener('click', () => setChartQuality('minor'));
-  $('view-chords').addEventListener('click', () => setChartView('chords'));
-  $('view-scales').addEventListener('click', () => setChartView('scales'));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && chart.open) { setChart(false); $('chart-btn').focus(); }
+    if (e.key === 'Escape' && chart.open) closeChart(true);
   });
   $('file').addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
@@ -1136,7 +1184,7 @@ function init() {
     analyzeFile(f);
   });
   $('reset').addEventListener('click', () => {
-    setChart(false);
+    closeChart();
     if (state.mode === 'listening') {
       state.engine.reset();
       state.melody.reset();
@@ -1169,7 +1217,7 @@ function init() {
   document.addEventListener('drop', (e) => {
     e.preventDefault();
     const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (f) { setChart(false); analyzeFile(f); }
+    if (f) { closeChart(); analyzeFile(f); }
   });
 
   const ua = navigator.userAgent;
