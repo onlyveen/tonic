@@ -14,7 +14,7 @@ Listens to a song through the microphone (or reads an audio file) and tells you:
 - the 7 diatonic chords with Roman numerals (tap to hear them)
 - relative key / parent key, Camelot code, and the song's tuning (A4 in Hz)
 - the next-closest matches, so relative-key mix-ups are easy to spot
-- a **Scales** pad: every key's major and minor scale lit on a keyboard (tap to switch and hear it); hold a scale to swipe through its 7 chords
+- a **Scales** pad: each major key beside its relative minor, lit on a keyboard (tap to switch and hear it); hold a scale to swipe through its 7 chords
 
 Everything runs on-device. No build step, no dependencies, no server.
 

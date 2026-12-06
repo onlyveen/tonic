@@ -111,8 +111,11 @@ function spell(letterIdx, tonicPc, steps) {
   });
 }
 
-/** Spell a scale on tonic pc, choosing the enharmonic with the fewest accidentals. */
-export function spellScale(tonicPc, steps) {
+/**
+ * Spell a scale on tonic pc, choosing the enharmonic with the fewest accidentals.
+ * prefer ('sharp' | 'flat') breaks ties such as F♯/G♭ major or D♯/E♭ minor.
+ */
+export function spellScale(tonicPc, steps, prefer = null) {
   const majorish = steps[2] === 4;
   const options = [];
   for (let li = 0; li < 7; li++) {
@@ -122,7 +125,8 @@ export function spellScale(tonicPc, steps) {
     let cost = 0;
     for (const n of notes) cost += Math.abs(n.acc) + (Math.abs(n.acc) > 1 ? 10 : 0);
     cost += Math.abs(acc) * 0.1;
-    if (acc !== 0) cost += (acc > 0) === majorish ? 0 : 0.01; // ties: sharps for major-type, flats for minor-type
+    const sharpWanted = prefer ? prefer === 'sharp' : majorish; // default ties: sharps for major-type, flats for minor-type
+    if (acc !== 0) cost += (acc > 0) === sharpWanted ? 0 : 0.01;
     options.push({ cost, notes });
   }
   options.sort((a, b) => a.cost - b.cost);
@@ -153,9 +157,12 @@ export function analyzeEngine(engine, { minModeSeconds = 20, useBass = true, mod
   return { chroma, ranked, best, type, rival, margin, confidence, seconds: engine.seconds };
 }
 
-export function keyName(tonic, quality) {
-  return `${spellScale(tonic, SCALES[quality].steps)[0].name} ${quality}`;
+export function keyName(tonic, quality, prefer = null) {
+  return `${spellScale(tonic, SCALES[quality].steps, prefer)[0].name} ${quality}`;
 }
+
+/** 'sharp' or 'flat' if a spelled scale uses that kind of accidental, else null. */
+const familyOf = (notes) => (notes.some((n) => n.acc > 0) ? 'sharp' : notes.some((n) => n.acc < 0) ? 'flat' : null);
 
 export function camelot(tonic, quality) {
   const majorPc = quality === 'major' ? tonic : (tonic + 3) % 12;
@@ -174,10 +181,10 @@ function degreeLabel(step, i) {
   return accText(step - MAJOR_STEPS[i]) + (i + 1);
 }
 
-/** Everything the UI needs to show for one key + scale. */
-export function describe(tonic, scaleId) {
+/** Everything the UI needs to show for one key + scale. prefer: see spellScale. */
+export function describe(tonic, scaleId, prefer = null) {
   const scale = SCALES[scaleId];
-  const notes = spellScale(tonic, scale.steps).map((n, i) => ({
+  const notes = spellScale(tonic, scale.steps, prefer).map((n, i) => ({
     ...n,
     degree: degreeLabel(scale.steps[i], i),
   }));
@@ -206,10 +213,12 @@ export function describe(tonic, scaleId) {
   const relTonic = quality === 'major' ? (tonic + 9) % 12 : (tonic + 3) % 12;
   const relQuality = quality === 'major' ? 'minor' : 'major';
   // Modes share their notes with a parent major key; major/minor have a relative key.
+  // The sibling is spelled with the same kind of accidentals (F♯ major ↔ D♯ minor, not E♭ minor).
+  const family = familyOf(notes);
   const PARENT_OFFSET = { dorian: 2, phrygian: 4, lydian: 5, mixolydian: 7 };
   const sibling = scaleId in PARENT_OFFSET
-    ? { label: 'Same notes as', name: keyName((tonic - PARENT_OFFSET[scaleId] + 12) % 12, 'major') }
-    : { label: 'Relative', name: keyName(relTonic, relQuality) };
+    ? { label: 'Same notes as', name: keyName((tonic - PARENT_OFFSET[scaleId] + 12) % 12, 'major', family) }
+    : { label: 'Relative', name: keyName(relTonic, relQuality, family) };
   return {
     tonic,
     scaleId,
@@ -222,6 +231,7 @@ export function describe(tonic, scaleId) {
     chords,
     pcs: new Set(notes.map((n) => n.pc)),
     sibling,
+    family,
     camelot: camelot(tonic, quality),
   };
 }
