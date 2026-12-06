@@ -875,15 +875,18 @@ function buildChart() {
   list.replaceChildren();
   chart.rows = [];
   const d = foundKey();
+  // One card per relative pair: a major key and the minor key with the same seven notes.
   for (let t = 0; t < 12; t++) {
-    const row = { tonic: t, btns: {} };
+    const major = describe(t, 'major');
+    const minor = describe((t + 9) % 12, 'minor', major.family);
+    const row = { descs: { major, minor }, btns: {} };
     const card = el('li', 'kcard');
     const head = el('div', 'kc-head');
     const group = el('div', 'qual');
     group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', 'Major or minor');
+    group.setAttribute('aria-label', `${major.title} or its relative minor, ${minor.title}`);
     for (const q of ['major', 'minor']) {
-      const b = el('button', 'qbtn', describe(t, q).title);
+      const b = el('button', 'qbtn', row.descs[q].title);
       b.type = 'button';
       b.dataset.q = q;
       b.addEventListener('click', () => {
@@ -906,14 +909,14 @@ function buildChart() {
     card.append(head, kbBtn, row.sub);
     Object.assign(row, { card, keys, kbBtn });
     addHold(card, (target) => {
-      // Holding the major or minor switch opens that scale's chords.
+      // Holding one side of the switch opens that scale's chords.
       const chip = target.closest && target.closest('.qbtn');
       if (chip && chip.dataset.q !== row.q) selectQuality(row, chip.dataset.q);
       openChords(row);
     });
     list.append(card);
     chart.rows.push(row);
-    selectQuality(row, d && d.tonic === t ? d.quality : 'major');
+    selectQuality(row, d && row.descs[d.quality].tonic === d.tonic ? d.quality : 'major');
   }
   markChartKey();
 }
@@ -921,12 +924,14 @@ function buildChart() {
 function selectQuality(row, q) {
   stopRun();
   row.q = q;
-  row.desc = describe(row.tonic, q);
+  row.desc = row.descs[q];
+  const other = row.descs[q === 'major' ? 'minor' : 'major'];
+  const t = row.desc.tonic;
   for (const k of ['major', 'minor']) row.btns[k].setAttribute('aria-pressed', String(k === q));
-  paintKeys(row.keys, scaleRun(row.desc), new Set([row.tonic, row.tonic + 12]));
+  paintKeys(row.keys, scaleRun(row.desc), new Set([t, t + 12]));
   const names = row.desc.notes.map((n) => n.name);
-  row.kbBtn.setAttribute('aria-label', `Play the ${row.desc.title} scale: ${names.join(', ')}. Long-press for its chords.`);
-  row.sub.textContent = `${names.join(' ')} · ${row.desc.sibling.label.toLowerCase()} ${row.desc.sibling.name}`;
+  row.kbBtn.setAttribute('aria-label', `Play the ${row.desc.title} scale: ${names.join(', ')}. Same notes as its relative ${other.title}. Long-press for its chords.`);
+  row.sub.textContent = `${names.join(' ')} · relative ${other.title}`;
 }
 
 const playRow = (row) => tapScale(row.desc, row.keys, row.card);
@@ -1038,7 +1043,7 @@ function tapChord(desc, c, keys, idx, card) {
 function markChartKey() {
   const d = foundKey();
   for (const r of chart.rows) {
-    const on = !!d && d.tonic === r.tonic;
+    const on = !!d && r.descs[d.quality].tonic === d.tonic;
     r.card.classList.toggle('here', on);
     r.tag.hidden = !on;
   }
@@ -1115,7 +1120,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 window.addEventListener('appinstalled', () => { $('install').hidden = true; });
 
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.12.0';
 
 /* Updates: a new service worker installs in the background and waits; we offer Refresh. */
 function showUpdateToast(worker) {
