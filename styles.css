@@ -259,6 +259,82 @@ h1, h2, p { margin: 0; }
 .seg button[aria-pressed="true"] .sp { color: #5f5f5f; }
 .seg .sp b { font-weight: 500; color: var(--signal); }
 
+/* ---------- Chord chart (fourth pad) ---------- */
+.app.chart-open .top, .app.chart-open .deck { display: none; }
+.chart-head {
+  background: var(--paper); color: var(--ink);
+  border-radius: 0 0 30px 30px;
+  padding: calc(10px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 22px max(18px, env(safe-area-inset-left));
+  display: grid; justify-items: center; text-align: center; gap: 10px;
+}
+@media (min-width: 600px) { .chart-head { border-radius: 36px 36px 30px 30px; padding-top: 18px; } }
+.chart-bar { width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; margin-bottom: 8px; }
+.chart-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(40px, 11vw, 50px); line-height: 1.02; letter-spacing: -0.01em; text-wrap: balance; outline: none; }
+.chart-lead { font-size: 15px; line-height: 1.45; color: #5f5f5f; max-width: 32ch; text-wrap: balance; margin-bottom: 6px; }
+
+.toggle { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1.5px solid var(--ink); border-radius: 12px; overflow: hidden; }
+.toggle button { min-height: 46px; padding: 0 8px; border: 0; background: transparent; color: var(--ink); font: 500 14px/1.2 var(--font-mono); cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.toggle button + button { border-left: 1.5px solid var(--ink); }
+.toggle button:hover { background: rgba(0, 0, 0, 0.05); }
+.toggle button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.toggle button:focus-visible { outline: 2px solid var(--signal); outline-offset: -4px; }
+
+.chart-body { padding: 22px max(14px, env(safe-area-inset-right)) 18px max(14px, env(safe-area-inset-left)); display: grid; gap: 12px; }
+/* Readout of the last tapped chord; stays in view while the table scrolls */
+.chart-now {
+  position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 2;
+  min-height: 52px; padding: 10px 14px; border-radius: 16px;
+  background: #2e2e2e; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.8);
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px;
+  font-size: 14px; line-height: 1.4; color: var(--grey-soft);
+}
+.chart-now b { font: 400 23px/1.15 var(--font-display); color: #fff; }
+.chart-now .cn-notes { font: 500 14px var(--font-mono); color: #fff; }
+.chart-now .cn-where { font: 400 12px var(--font-mono); color: var(--grey-soft); }
+.chart-card { background: var(--card); border-radius: 22px; padding: 12px 8px 10px; }
+.chart-grid { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.chart-grid thead th { padding: 0 0 8px; font: italic 400 17px/1 var(--font-display); color: var(--signal); text-align: center; }
+.chart-grid tbody th, .chart-grid td { padding: 3px 2px; font-weight: inherit; }
+.chart-grid tbody tr > :first-child { padding-left: 4px; border-radius: 12px 0 0 12px; }
+.chart-grid tbody tr > :last-child { padding-right: 4px; border-radius: 0 12px 12px 0; }
+.chart-grid tr.here > * { background: rgba(255, 255, 255, 0.18); }
+.cc {
+  width: 100%; min-height: 40px; padding: 0 1px; border: 0; border-radius: 10px; cursor: pointer;
+  background: #ececec; color: var(--ink); font: 500 14px/1 var(--font-body); white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s, transform 0.08s;
+}
+.cc.key { background: var(--red); color: #fff; }
+.cc:active { transform: scale(0.95); }
+.cc.playing { background: var(--signal); color: #fff; }
+.cc.key.playing { background: #fff; color: var(--red); }
+.cc:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+/* Chords / Scales switch in the chart's top bar */
+.tabs { justify-self: center; display: inline-grid; grid-template-columns: repeat(2, auto); gap: 2px; padding: 3px; border-radius: 999px; background: #e3e3e3; }
+.tabs button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #4a4a4a; font: 500 12px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.tabs button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+/* Scales: one tappable row per key, laid out on the same 7 columns as the chords */
+.scale-head, .scale-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.scale-head { gap: 4px; padding: 0 4px 8px; text-align: center; font: italic 400 17px/1 var(--font-display); color: var(--signal); }
+.scale-list { list-style: none; margin: 0; padding: 0; }
+.scale-row { width: 100%; gap: 4px; padding: 3px 4px; border: 0; border-radius: 12px; background: transparent; color: inherit; cursor: pointer; transition: background-color 0.15s; }
+.scale-row:hover { background: rgba(255, 255, 255, 0.06); }
+.scale-row:active .nt { transform: scale(0.97); }
+.scale-row:focus-visible { outline: 2px solid var(--signal); outline-offset: 0; }
+.scale-list li.here .scale-row { background: rgba(255, 255, 255, 0.18); }
+.nt {
+  min-height: 40px; display: grid; place-items: center; border-radius: 10px;
+  background: #ececec; color: var(--ink); font: 500 14px/1 var(--font-body); white-space: nowrap;
+  transition: background-color 0.12s, color 0.12s, transform 0.08s;
+}
+.nt.key { background: var(--red); color: #fff; }
+.nt.on { background: var(--signal); color: #fff; }
+.nt.key.on { background: #fff; color: var(--red); }
+
+.chart-legend { font-size: 13.5px; line-height: 1.45; color: var(--grey); padding: 0 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
 /* ---------- Update toast ---------- */
 .toast {
   position: fixed; z-index: 20; left: 50%; transform: translateX(-50%);
@@ -282,7 +358,7 @@ h1, h2, p { margin: 0; }
 /* ---------- Transport ---------- */
 .transport {
   position: sticky; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
   padding: 18px max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   background: linear-gradient(to top, var(--black) 72%, rgba(10, 10, 10, 0));
   margin-top: auto;
@@ -296,6 +372,8 @@ h1, h2, p { margin: 0; }
 }
 .pad:active, .pad.on { transform: translateY(1px); background: linear-gradient(180deg, #d6d6d6 0%, #ececec 100%); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.22); }
 .pad[disabled] { opacity: 0.45; cursor: default; }
+.pad.active { transform: translateY(1px); background: linear-gradient(180deg, #d6d6d6 0%, #ececec 100%); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.22); }
+.pad.active .knob, .pad.active .pad-label { color: var(--red); }
 .knob {
   width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
   background: linear-gradient(180deg, #dedede, #f8f8f8);

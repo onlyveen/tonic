@@ -421,6 +421,7 @@ function renderResult(analysis, shownDesc, opts) {
   drawRecord(analysis, desc, tuning);
   drawPetals(analysis.chroma, desc);
   state.current = { desc, analysis, tuning };
+  markChartKey();
 }
 
 function renderPending(title, detail, sourceText) {
@@ -434,6 +435,7 @@ function renderPending(title, detail, sourceText) {
   $('track-sub').textContent = 'Waiting for a first read';
   drawRecord(null, null, null);
   state.current = null;
+  markChartKey();
 }
 
 function setStatus(kind, text) {
@@ -831,6 +833,196 @@ async function copyResult() {
   }
 }
 
+/* ---------- Chart: the basic chords and scales of every major and minor key ---------- */
+
+const QUALITY_WORD = { maj: 'major', min: 'minor', dim: 'diminished', aug: 'augmented' };
+const CHART_TEXT = {
+  chords: {
+    title: 'Chords in every key',
+    lead: 'The seven basic chords that belong to each key, one key per row.',
+    hint: 'Tap a chord to hear it and see its notes.',
+    legend: {
+      major: "The red column is each key's home chord. Capital numerals are major chords, lowercase are minor, and ° is diminished. Most songs in a major key use I, IV, V and vi.",
+      minor: "The red column is each key's home chord. Capital numerals are major chords, lowercase are minor, and ° is diminished. Most songs in a minor key use i, iv, v, ♭VI and ♭VII, often with a major V.",
+    },
+  },
+  scales: {
+    title: 'Scales in every key',
+    lead: 'The seven notes of each key, one key per row. Tap a row to hear the scale.',
+    hint: 'Tap a scale to hear it and see its step pattern.',
+    legend: {
+      major: "The red column is each key's home note, and the numbers are scale degrees. Every major scale steps whole, whole, half, whole, whole, whole, half (W W H W W W H).",
+      minor: "The red column is each key's home note, and the numbers are scale degrees. Every natural minor scale steps whole, half, whole, whole, half, whole, whole (W H W W H W W). Raise the 7th to get harmonic minor.",
+    },
+  },
+};
+const chart = { open: false, view: 'chords', quality: 'major', rows: [], tapped: false, timers: [], running: null };
+
+const chartChordName = (c) => (c.quality === 'dim' ? c.name.replace(/dim$/, '°') : c.name);
+
+function buildChart() {
+  const { view, quality: q } = chart;
+  const text = CHART_TEXT[view];
+  $('view-chords').setAttribute('aria-pressed', String(view === 'chords'));
+  $('view-scales').setAttribute('aria-pressed', String(view === 'scales'));
+  $('chart-major').setAttribute('aria-pressed', String(q === 'major'));
+  $('chart-minor').setAttribute('aria-pressed', String(q === 'minor'));
+  $('chart-title').textContent = text.title;
+  $('chart-lead').textContent = text.lead;
+  $('chart-legend').textContent = text.legend[q];
+  $('chord-grid').hidden = view !== 'chords';
+  $('scale-chart').hidden = view !== 'scales';
+  stopScaleRun();
+  chart.rows = [];
+  chart.tapped = false;
+  if (view === 'chords') buildChordRows(q);
+  else buildScaleRows(q);
+  markChartKey();
+}
+
+function buildChordRows(q) {
+  $('chart-caption').textContent = `Basic chords in each ${q} key`;
+  const head = $('chart-headrow');
+  head.replaceChildren();
+  describe(0, q).chords.forEach((c) => {
+    const th = el('th', '', c.roman);
+    th.scope = 'col';
+    head.append(th);
+  });
+  const body = $('chart-rows');
+  body.replaceChildren();
+  for (let t = 0; t < 12; t++) {
+    const desc = describe(t, q);
+    const tr = el('tr');
+    desc.chords.forEach((c, i) => {
+      const cell = el(i === 0 ? 'th' : 'td');
+      if (i === 0) cell.scope = 'row';
+      const b = el('button', i === 0 ? 'cc key' : 'cc', chartChordName(c));
+      b.type = 'button';
+      b.setAttribute('aria-label', `${desc.notes[i].name} ${QUALITY_WORD[c.quality]}, ${c.roman} in ${desc.title}`);
+      b.addEventListener('click', () => tapChartChord(desc, c, i, b));
+      cell.append(b);
+      tr.append(cell);
+    });
+    body.append(tr);
+    chart.rows.push({ tonic: t, row: tr });
+  }
+}
+
+function buildScaleRows(q) {
+  $('scale-degrees').replaceChildren(...describe(0, q).notes.map((n) => el('span', '', n.degree)));
+  const list = $('scale-rows');
+  list.replaceChildren();
+  for (let t = 0; t < 12; t++) {
+    const desc = describe(t, q);
+    const li = el('li');
+    const b = el('button', 'scale-row');
+    b.type = 'button';
+    b.setAttribute('aria-label', `Play the ${desc.title} scale: ${desc.notes.map((n) => n.name).join(', ')}`);
+    const chips = desc.notes.map((n, i) => el('span', i === 0 ? 'nt key' : 'nt', n.name));
+    b.append(...chips);
+    b.addEventListener('click', () => tapScale(desc, chips));
+    li.append(b);
+    list.append(li);
+    chart.rows.push({ tonic: t, row: li });
+  }
+}
+
+function tapChartChord(desc, c, i, button) {
+  const n = desc.notes;
+  const triad = [n[i], n[(i + 2) % 7], n[(i + 4) % 7]].map((x) => x.name).join(' · ');
+  $('chart-now').replaceChildren(
+    el('b', '', `${n[i].name} ${QUALITY_WORD[c.quality]}`),
+    el('span', 'cn-notes', triad),
+    el('span', 'cn-where', `${c.roman} in ${desc.title}`),
+  );
+  chart.tapped = true;
+  playChord(desc, c, button);
+}
+
+const SCALE_STEP = 0.24; // seconds between notes, as in the main Play button
+
+function tapScale(desc, chips) {
+  stopScaleRun();
+  const steps = SCALES[desc.scaleId].steps;
+  const pattern = steps.map((s, i) => ((i < 6 ? steps[i + 1] : 12) - s === 1 ? 'H' : 'W')).join(' ');
+  $('chart-now').replaceChildren(
+    el('b', '', `${desc.title} scale`),
+    el('span', 'cn-notes', desc.notes.map((n) => n.name).join(' ')),
+    el('span', 'cn-where', `${pattern} · ${desc.sibling.label.toLowerCase()} ${desc.sibling.name}`),
+  );
+  chart.tapped = true;
+  const base = tonicMidi(desc);
+  play([...steps.map((s) => base + s), base + 12], SCALE_STEP, 0.55);
+  // Light each note as it sounds; the octave on top lights the home note again.
+  chart.running = chips;
+  [0, 1, 2, 3, 4, 5, 6, 0].forEach((ci, k) => {
+    chart.timers.push(setTimeout(() => {
+      chips.forEach((c) => c.classList.remove('on'));
+      chips[ci].classList.add('on');
+    }, 30 + k * SCALE_STEP * 1000));
+  });
+  chart.timers.push(setTimeout(stopScaleRun, 30 + 8 * SCALE_STEP * 1000 + 250));
+}
+
+function stopScaleRun() {
+  chart.timers.forEach(clearTimeout);
+  chart.timers = [];
+  if (chart.running) chart.running.forEach((c) => c.classList.remove('on'));
+  chart.running = null;
+}
+
+/** Highlight the row of the key Tonic found (plain major or minor only: modes have other chords). */
+function markChartKey() {
+  if (!chart.rows.length) return;
+  const d = state.current && state.current.desc;
+  const plain = d && (d.scaleId === 'major' || d.scaleId === 'minor');
+  const hit = plain && d.quality === chart.quality ? d.tonic : -1;
+  for (const r of chart.rows) r.row.classList.toggle('here', r.tonic === hit);
+  if (!chart.tapped) {
+    const what = chart.view === 'chords' ? 'a chord' : 'a scale';
+    $('chart-now').textContent = hit >= 0
+      ? `Highlighted: ${d.title}, the key Tonic found. Tap ${what} to hear it.`
+      : CHART_TEXT[chart.view].hint;
+  }
+}
+
+function setChart(open) {
+  if (chart.open === open) return;
+  chart.open = open;
+  $('app').classList.toggle('chart-open', open);
+  $('chart').hidden = !open;
+  const pad = $('chart-btn');
+  pad.classList.toggle('active', open);
+  pad.setAttribute('aria-pressed', String(open));
+  if (!open) { stopScaleRun(); return; }
+  // Open on the table of the key Tonic found, if it found a plain major or minor key.
+  const d = state.current && state.current.desc;
+  const q = d && (d.scaleId === 'major' || d.scaleId === 'minor') ? d.quality : chart.quality;
+  if (q !== chart.quality || !chart.rows.length) {
+    chart.quality = q;
+    buildChart();
+  } else {
+    markChartKey();
+  }
+  window.scrollTo(0, 0);
+  $('chart-title').focus({ preventScroll: true });
+  const here = chart.rows.find((r) => r.row.classList.contains('here'));
+  if (here) requestAnimationFrame(() => here.row.scrollIntoView({ block: 'center' }));
+}
+
+function setChartQuality(q) {
+  if (q === chart.quality) return;
+  chart.quality = q;
+  buildChart();
+}
+
+function setChartView(v) {
+  if (v === chart.view) return;
+  chart.view = v;
+  buildChart();
+}
+
 /* ---------- Wake lock, install, service worker ---------- */
 
 async function requestWakeLock() {
@@ -853,7 +1045,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 window.addEventListener('appinstalled', () => { $('install').hidden = true; });
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.8.0';
 
 /* Updates: a new service worker installs in the background and waits; we offer Refresh. */
 function showUpdateToast(worker) {
@@ -909,6 +1101,7 @@ function showIntro() {
   $('reset').disabled = true;
   setStatus('idle', 'Ready');
   setClock(0);
+  markChartKey();
   window.scrollTo(0, 0);
 }
 
@@ -925,15 +1118,25 @@ function init() {
 
   $('listen').addEventListener('click', () => {
     if (state.mode === 'listening') stopListening();
-    else if (state.mode === 'idle') startListening();
+    else if (state.mode === 'idle') { setChart(false); startListening(); }
   });
-  $('pick').addEventListener('click', () => $('file').click());
+  $('pick').addEventListener('click', () => { setChart(false); $('file').click(); });
+  $('chart-btn').addEventListener('click', () => setChart(!chart.open));
+  $('chart-close').addEventListener('click', () => { setChart(false); $('chart-btn').focus(); });
+  $('chart-major').addEventListener('click', () => setChartQuality('major'));
+  $('chart-minor').addEventListener('click', () => setChartQuality('minor'));
+  $('view-chords').addEventListener('click', () => setChartView('chords'));
+  $('view-scales').addEventListener('click', () => setChartView('scales'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && chart.open) { setChart(false); $('chart-btn').focus(); }
+  });
   $('file').addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
     e.target.value = '';
     analyzeFile(f);
   });
   $('reset').addEventListener('click', () => {
+    setChart(false);
     if (state.mode === 'listening') {
       state.engine.reset();
       state.melody.reset();
@@ -966,7 +1169,7 @@ function init() {
   document.addEventListener('drop', (e) => {
     e.preventDefault();
     const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (f) analyzeFile(f);
+    if (f) { setChart(false); analyzeFile(f); }
   });
 
   const ua = navigator.userAgent;

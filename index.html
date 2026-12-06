@@ -43,6 +43,7 @@
               <li><span class="n">01</span><p><b>Tap Listen</b><span>Play a song or sing near your phone. A first read comes in about 6 seconds; give it 20 for modes like Dorian.</span></p></li>
               <li><span class="n">02</span><p><b>Or pick a file</b><span>Tap File to analyze a song saved on your device.</span></p></li>
               <li><span class="n">03</span><p><b>Read the result</b><span>Key, scale, notes, chords and the closest alternatives. Tap a chord to hear it.</span></p></li>
+              <li><span class="n">04</span><p><b>Browse chords</b><span>Tap Chords for the basic chords and scales of every major and minor key.</span></p></li>
             </ol>
           </div>
           <p class="intro-note">Audio stays on this device</p>
@@ -127,6 +128,43 @@
         </details>
       </section>
 
+      <!-- Chord chart: the basic chords of every major and minor key -->
+      <section class="chart" id="chart" aria-labelledby="chart-title" hidden>
+        <div class="chart-head">
+          <div class="chart-bar">
+            <span class="topbar-spacer" aria-hidden="true"></span>
+            <div class="tabs" role="group" aria-label="Show">
+              <button type="button" id="view-chords" aria-pressed="true">Chords</button>
+              <button type="button" id="view-scales" aria-pressed="false">Scales</button>
+            </div>
+            <button type="button" class="icon-btn" id="chart-close" aria-label="Close the chart">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <h1 class="chart-title" id="chart-title" tabindex="-1">Chords in every key</h1>
+          <p class="chart-lead" id="chart-lead">The seven basic chords that belong to each key, one key per row.</p>
+          <div class="toggle" role="group" aria-label="Kind of key">
+            <button type="button" id="chart-major" aria-pressed="true">Major keys</button>
+            <button type="button" id="chart-minor" aria-pressed="false">Minor keys</button>
+          </div>
+        </div>
+        <div class="chart-body">
+          <p class="chart-now" id="chart-now" aria-live="polite">Tap a chord to hear it and see its notes.</p>
+          <div class="chart-card">
+            <table class="chart-grid" id="chord-grid">
+              <caption class="sr-only" id="chart-caption">Basic chords in each major key</caption>
+              <thead><tr id="chart-headrow"></tr></thead>
+              <tbody id="chart-rows"></tbody>
+            </table>
+            <div class="scale-chart" id="scale-chart" hidden>
+              <div class="scale-head" id="scale-degrees" aria-hidden="true"></div>
+              <ul class="scale-list" id="scale-rows"></ul>
+            </div>
+          </div>
+          <p class="chart-legend" id="chart-legend"></p>
+        </div>
+      </section>
+
       <div class="toast" id="update-toast" role="status" aria-live="polite" hidden>
         <img src="icons/brand/mark-ink.svg" alt="" width="28" height="28">
         <div class="toast-text">
@@ -155,6 +193,12 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.7h3.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </span>
           <span class="pad-label">Reset</span>
+        </button>
+        <button type="button" class="pad" id="chart-btn" aria-label="Chords and scales in every key" aria-pressed="false" aria-controls="chart">
+          <span class="knob">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5.5h11v13h-11zM10.2 5.5v13M13.8 5.5v13M6.5 9.8h11M6.5 14.2h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="10.2" cy="12" r="1.7" fill="currentColor"/><circle cx="13.8" cy="16.35" r="1.7" fill="currentColor"/></svg>
+          </span>
+          <span class="pad-label">Chords</span>
         </button>
         <input type="file" id="file" accept="audio/*,video/mp4,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" hidden>
       </nav>
