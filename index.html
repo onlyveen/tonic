@@ -43,7 +43,7 @@
               <li><span class="n">01</span><p><b>Tap Listen</b><span>Play a song or sing near your phone. A first read comes in about 6 seconds; give it 20 for modes like Dorian.</span></p></li>
               <li><span class="n">02</span><p><b>Or pick a file</b><span>Tap File to analyze a song saved on your device.</span></p></li>
               <li><span class="n">03</span><p><b>Read the result</b><span>Key, scale, notes, chords and the closest alternatives. Tap a chord to hear it.</span></p></li>
-              <li><span class="n">04</span><p><b>Browse scales and chords</b><span>Tap Scales or Chords to see every major and minor key on a keyboard.</span></p></li>
+              <li><span class="n">04</span><p><b>Browse every key</b><span>Tap Keys for the chords of every major and minor key. Hold it for scales.</span></p></li>
             </ol>
           </div>
           <p class="intro-note">Audio stays on this device</p>
@@ -153,6 +153,28 @@
         </div>
       </section>
 
+      <!-- Long-press menu of the Keys pad -->
+      <dialog class="sheet" id="keys-menu" aria-labelledby="keys-menu-title">
+        <div class="sheet-inner">
+          <span class="sheet-grip" aria-hidden="true"></span>
+          <p class="sheet-label">Keys</p>
+          <h2 class="sheet-title" id="keys-menu-title">Scales or chords?</h2>
+          <div class="sheet-opts">
+            <button type="button" class="sheet-opt" data-view="scales">
+              <span class="knob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 18.5h4v-3.6h4v-3.6h4V7.7h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span class="so-name">Scales</span>
+              <span class="so-sub">Each key's notes on a keyboard</span>
+            </button>
+            <button type="button" class="sheet-opt" data-view="chords">
+              <span class="knob"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="10.8" cy="17" rx="2.8" ry="2" transform="rotate(-20 10.8 17)" fill="currentColor"/><ellipse cx="10.8" cy="12.6" rx="2.8" ry="2" transform="rotate(-20 10.8 12.6)" fill="currentColor"/><ellipse cx="10.8" cy="8.2" rx="2.8" ry="2" transform="rotate(-20 10.8 8.2)" fill="currentColor"/><path d="M13.45 16.3V3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+              <span class="so-name">Chords</span>
+              <span class="so-sub">The 7 chords of each key</span>
+            </button>
+          </div>
+          <button type="button" class="sheet-cancel" id="keys-menu-cancel">Cancel</button>
+        </div>
+      </dialog>
+
       <div class="toast" id="update-toast" role="status" aria-live="polite" hidden>
         <img src="icons/brand/mark-ink.svg" alt="" width="28" height="28">
         <div class="toast-text">
@@ -182,17 +204,11 @@
           </span>
           <span class="pad-label">Reset</span>
         </button>
-        <button type="button" class="pad" id="scales-btn" aria-label="Scales in every key" aria-pressed="false" aria-controls="chart">
+        <button type="button" class="pad" id="keys-btn" aria-label="Keys: chords in every key. Long-press for scales." aria-pressed="false" aria-controls="chart" aria-haspopup="dialog">
           <span class="knob">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 18.5h4v-3.6h4v-3.6h4V7.7h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="6" width="15" height="12" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.5 12.5V18M14.5 12.5V18" stroke="currentColor" stroke-width="1.5"/><rect x="8.1" y="6" width="2.8" height="6.5" rx="0.6" fill="currentColor"/><rect x="13.1" y="6" width="2.8" height="6.5" rx="0.6" fill="currentColor"/></svg>
           </span>
-          <span class="pad-label">Scales</span>
-        </button>
-        <button type="button" class="pad" id="chords-btn" aria-label="Chords in every key" aria-pressed="false" aria-controls="chart">
-          <span class="knob">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="10.8" cy="17" rx="2.8" ry="2" transform="rotate(-20 10.8 17)" fill="currentColor"/><ellipse cx="10.8" cy="12.6" rx="2.8" ry="2" transform="rotate(-20 10.8 12.6)" fill="currentColor"/><ellipse cx="10.8" cy="8.2" rx="2.8" ry="2" transform="rotate(-20 10.8 8.2)" fill="currentColor"/><path d="M13.45 16.3V3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          </span>
-          <span class="pad-label">Chords</span>
+          <span class="pad-label">Keys</span>
         </button>
         <input type="file" id="file" accept="audio/*,video/mp4,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" hidden>
       </nav>

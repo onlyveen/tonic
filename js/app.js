@@ -856,7 +856,7 @@ const CHART_TEXT = {
   scales: {
     title: 'Scales in every key',
     lead: 'The seven notes of each key, lit on a keyboard.',
-    hint: 'Tap a scale to hear it.',
+    hint: 'Tap a scale to hear it. Hold the Keys pad for chords.',
     legend: {
       major: 'The dots mark the home note. Every major scale steps whole, whole, half, whole, whole, whole, half (W W H W W W H).',
       minor: 'The dots mark the home note. Every natural minor scale steps whole, half, whole, whole, half, whole, whole (W H W W H W W). Raise the 7th to get harmonic minor.',
@@ -865,7 +865,7 @@ const CHART_TEXT = {
   chords: {
     title: 'Chords in every key',
     lead: 'Pick a key to see its seven basic chords on a keyboard.',
-    hint: 'Tap a chord to hear it.',
+    hint: 'Tap a chord to hear it. Hold the Keys pad for scales.',
     legend: {
       major: "The dot marks each chord's root. Capital numerals are major chords, lowercase are minor, and ° is diminished. Most songs in a major key use I, IV, V and vi.",
       minor: "The dot marks each chord's root. Capital numerals are major chords, lowercase are minor, and ° is diminished. Most songs in a minor key use i, iv, v, ♭VI and ♭VII, often with a major V.",
@@ -873,7 +873,7 @@ const CHART_TEXT = {
   },
 };
 const SCALE_STEP = 0.24; // seconds between notes, as in the main Play button
-const chart = { open: false, view: 'scales', quality: 'major', key: 0, rows: [], picks: [], timers: [], hits: [], playing: null };
+const chart = { open: false, view: 'chords', quality: 'major', key: 0, rows: [], picks: [], timers: [], hits: [], playing: null };
 
 function miniKeyboard() {
   const kb = document.createElementNS(NS, 'svg');
@@ -1027,17 +1027,13 @@ function markChartKey() {
   now.append(CHART_TEXT[chart.view].hint);
 }
 
-function updatePads() {
-  for (const [id, view] of [['scales-btn', 'scales'], ['chords-btn', 'chords']]) {
-    const on = chart.open && chart.view === view;
-    $(id).classList.toggle('active', on);
-    $(id).setAttribute('aria-pressed', String(on));
-  }
+function updatePad() {
+  $('keys-btn').classList.toggle('active', chart.open);
+  $('keys-btn').setAttribute('aria-pressed', String(chart.open));
 }
 
-/** Scales and Chords pads: open that view, switch to it, or close it if it's already showing. */
+/** Open the chart on a view (or switch to it if the chart is already open). */
 function showChart(view) {
-  if (chart.open && chart.view === view) { closeChart(); return; }
   if (!chart.open) {
     // Start on the key Tonic found, if any.
     const d = foundKey();
@@ -1047,7 +1043,7 @@ function showChart(view) {
   chart.view = view;
   $('app').classList.add('chart-open');
   $('chart').hidden = false;
-  updatePads();
+  updatePad();
   buildChart();
   window.scrollTo(0, 0);
   $('chart-title').focus({ preventScroll: true });
@@ -1057,13 +1053,71 @@ function showChart(view) {
 
 function closeChart(returnFocus) {
   if (!chart.open) return;
-  const view = chart.view;
   chart.open = false;
   stopRun();
   $('app').classList.remove('chart-open');
   $('chart').hidden = true;
-  updatePads();
-  if (returnFocus) $(view === 'scales' ? 'scales-btn' : 'chords-btn').focus();
+  updatePad();
+  if (returnFocus) $('keys-btn').focus();
+}
+
+/* Keys pad: tap opens chords (or closes the chart); long-press opens a sheet to pick scales or chords. */
+const HOLD_MS = 450;
+
+function openKeysMenu() {
+  const menu = $('keys-menu');
+  if (menu.open) return;
+  if (typeof menu.showModal !== 'function') { showChart('scales'); return; }
+  menu.querySelectorAll('.sheet-opt').forEach((b) => {
+    b.setAttribute('aria-current', String(chart.open && chart.view === b.dataset.view));
+  });
+  menu.showModal();
+}
+
+function wireKeysPad() {
+  const pad = $('keys-btn');
+  const menu = $('keys-menu');
+  let timer = null, down = false, held = false;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  pad.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    down = true;
+    held = false;
+    cancel();
+    timer = setTimeout(() => {
+      timer = null;
+      held = true;
+      if (navigator.vibrate) navigator.vibrate(12);
+      openKeysMenu();
+    }, HOLD_MS);
+  });
+  for (const t of ['pointerup', 'pointerleave', 'pointercancel']) pad.addEventListener(t, () => { down = false; cancel(); });
+  // Right-click, the context-menu key, or a touch long-press that the browser reports first.
+  pad.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    cancel();
+    held = down;
+    openKeysMenu();
+  });
+  pad.addEventListener('click', () => {
+    if (held) { held = false; return; } // the release that ended a long-press
+    if (chart.open) closeChart();
+    else showChart('chords');
+  });
+
+  menu.querySelectorAll('.sheet-opt').forEach((b) => b.addEventListener('click', () => {
+    menu.close();
+    showChart(b.dataset.view);
+  }));
+  $('keys-menu-cancel').addEventListener('click', () => menu.close());
+  // Tap outside the sheet to close it (only a tap that starts outside, not the long-press release).
+  let downOutside = false;
+  menu.addEventListener('pointerdown', (e) => { downOutside = e.target === menu; });
+  menu.addEventListener('click', (e) => {
+    if (e.target === menu && downOutside) menu.close();
+    downOutside = false;
+  });
+  menu.addEventListener('close', () => { held = false; });
 }
 
 function setChartQuality(q) {
@@ -1094,7 +1148,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 window.addEventListener('appinstalled', () => { $('install').hidden = true; });
 
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.10.0';
 
 /* Updates: a new service worker installs in the background and waits; we offer Refresh. */
 function showUpdateToast(worker) {
@@ -1170,13 +1224,12 @@ function init() {
     else if (state.mode === 'idle') { closeChart(); startListening(); }
   });
   $('pick').addEventListener('click', () => { closeChart(); $('file').click(); });
-  $('scales-btn').addEventListener('click', () => showChart('scales'));
-  $('chords-btn').addEventListener('click', () => showChart('chords'));
+  wireKeysPad();
   $('chart-close').addEventListener('click', () => closeChart(true));
   $('chart-major').addEventListener('click', () => setChartQuality('major'));
   $('chart-minor').addEventListener('click', () => setChartQuality('minor'));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && chart.open) closeChart(true);
+    if (e.key === 'Escape' && chart.open && !$('keys-menu').open) closeChart(true);
   });
   $('file').addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
