@@ -849,31 +849,12 @@ async function copyResult() {
   }
 }
 
-/* ---------- Chart: scales and chords of every major and minor key, on keyboards ---------- */
+/* ---------- Scales chart: every key's major and minor scale on a keyboard; hold one for its chords ---------- */
 
 const QUALITY_WORD = { maj: 'major', min: 'minor', dim: 'diminished', aug: 'augmented' };
-const CHART_TEXT = {
-  scales: {
-    title: 'Scales in every key',
-    lead: 'The seven notes of each key, lit on a keyboard.',
-    hint: 'Tap a scale to hear it.',
-    legend: {
-      major: 'The dots mark the home note. Every major scale steps whole, whole, half, whole, whole, whole, half (W W H W W W H).',
-      minor: 'The dots mark the home note. Every natural minor scale steps whole, half, whole, whole, half, whole, whole (W H W W H W W). Raise the 7th to get harmonic minor.',
-    },
-  },
-  chords: {
-    title: 'Chords in every key',
-    lead: 'Pick a key to see its seven basic chords on a keyboard.',
-    hint: 'Tap a chord to hear it.',
-    legend: {
-      major: "The dot marks each chord's root. Capital numerals are major chords, lowercase are minor, and ° is diminished. Most songs in a major key use I, IV, V and vi.",
-      minor: "The dot marks each chord's root. Capital numerals are major chords, lowercase are minor, and ° is diminished. Most songs in a minor key use i, iv, v, ♭VI and ♭VII, often with a major V.",
-    },
-  },
-};
 const SCALE_STEP = 0.24; // seconds between notes, as in the main Play button
-const chart = { open: false, view: 'scales', quality: 'major', key: 0, rows: [], picks: [], timers: [], hits: [], playing: null };
+const HOLD_MS = 450; // press this long on a scale to open its chords
+const chart = { open: false, rows: [], timers: [], hits: [], playing: null, suppress: false };
 
 function miniKeyboard() {
   const kb = document.createElementNS(NS, 'svg');
@@ -883,73 +864,109 @@ function miniKeyboard() {
   return { kb, keys: makeKeys(kb, MINI_KEYS) };
 }
 
+const foundKey = () => {
+  const d = state.current && state.current.desc;
+  return d && (d.scaleId === 'major' || d.scaleId === 'minor') ? d : null;
+};
+
 function buildChart() {
-  const { view, quality: q } = chart;
-  const text = CHART_TEXT[view];
-  $('chart-major').setAttribute('aria-pressed', String(q === 'major'));
-  $('chart-minor').setAttribute('aria-pressed', String(q === 'minor'));
-  $('chart-title').textContent = text.title;
-  $('chart-lead').textContent = text.lead;
-  $('chart-legend').textContent = text.legend[q];
-  $('keypick').hidden = view !== 'chords';
   stopRun();
+  const list = $('chart-cards');
+  list.replaceChildren();
   chart.rows = [];
-  chart.picks = [];
-  if (view === 'scales') buildScaleCards(q);
-  else { buildKeyPicker(q); buildChordCards(); }
+  const d = foundKey();
+  for (let t = 0; t < 12; t++) {
+    const row = { tonic: t, btns: {} };
+    const card = el('li', 'kcard');
+    const head = el('div', 'kc-head');
+    const group = el('div', 'qual');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Major or minor');
+    for (const q of ['major', 'minor']) {
+      const b = el('button', 'qbtn', describe(t, q).title);
+      b.type = 'button';
+      b.dataset.q = q;
+      b.addEventListener('click', () => {
+        if (chart.suppress) return; // the release that ended a hold
+        if (row.q !== q) selectQuality(row, q);
+        playRow(row);
+      });
+      group.append(b);
+      row.btns[q] = b;
+    }
+    row.tag = el('span', 'kc-tag', 'Found');
+    row.tag.hidden = true;
+    head.append(group, row.tag);
+    const kbBtn = el('button', 'kb-btn');
+    kbBtn.type = 'button';
+    const { kb, keys } = miniKeyboard();
+    kbBtn.append(kb);
+    kbBtn.addEventListener('click', () => { if (!chart.suppress) playRow(row); });
+    row.sub = el('p', 'kc-sub');
+    card.append(head, kbBtn, row.sub);
+    Object.assign(row, { card, keys, kbBtn });
+    addHold(card, (target) => {
+      // Holding the major or minor switch opens that scale's chords.
+      const chip = target.closest && target.closest('.qbtn');
+      if (chip && chip.dataset.q !== row.q) selectQuality(row, chip.dataset.q);
+      openChords(row);
+    });
+    list.append(card);
+    chart.rows.push(row);
+    selectQuality(row, d && d.tonic === t ? d.quality : 'major');
+  }
   markChartKey();
 }
 
-function buildScaleCards(q) {
-  const list = $('chart-cards');
-  list.replaceChildren();
-  for (let t = 0; t < 12; t++) {
-    const desc = describe(t, q);
-    const { kb, keys } = miniKeyboard();
-    paintKeys(keys, scaleRun(desc), new Set([t, t + 12]));
-    const card = el('button', 'kcard');
-    card.type = 'button';
-    card.setAttribute('aria-label', `Play the ${desc.title} scale: ${desc.notes.map((n) => n.name).join(', ')}`);
-    const tag = el('span', 'kc-tag', 'Found');
-    tag.hidden = true;
-    const head = el('span', 'kc-head');
-    head.append(el('span', 'kc-name', desc.title), tag, el('span', 'kc-notes', `${desc.sibling.label} ${desc.sibling.name}`));
-    card.append(head, kb);
-    card.addEventListener('click', () => tapScale(desc, keys, card));
-    const li = el('li');
-    li.append(card);
-    list.append(li);
-    chart.rows.push({ tonic: t, card, tag });
-  }
-}
-
-function buildKeyPicker(q) {
-  const wrap = $('keypick');
-  wrap.replaceChildren();
-  for (let t = 0; t < 12; t++) {
-    const desc = describe(t, q);
-    const b = el('button', '', desc.tonicName + (q === 'minor' ? 'm' : ''));
-    b.type = 'button';
-    b.setAttribute('aria-label', desc.title);
-    b.setAttribute('aria-pressed', String(t === chart.key));
-    b.addEventListener('click', () => {
-      if (chart.key === t) return;
-      chart.key = t;
-      for (const p of chart.picks) p.b.setAttribute('aria-pressed', String(p.tonic === t));
-      buildChordCards();
-      markChartKey();
-    });
-    wrap.append(b);
-    chart.picks.push({ tonic: t, b });
-  }
-}
-
-function buildChordCards() {
+function selectQuality(row, q) {
   stopRun();
-  const desc = describe(chart.key, chart.quality);
+  row.q = q;
+  row.desc = describe(row.tonic, q);
+  for (const k of ['major', 'minor']) row.btns[k].setAttribute('aria-pressed', String(k === q));
+  paintKeys(row.keys, scaleRun(row.desc), new Set([row.tonic, row.tonic + 12]));
+  const names = row.desc.notes.map((n) => n.name);
+  row.kbBtn.setAttribute('aria-label', `Play the ${row.desc.title} scale: ${names.join(', ')}. Long-press for its chords.`);
+  row.sub.textContent = `${names.join(' ')} · ${row.desc.sibling.label.toLowerCase()} ${row.desc.sibling.name}`;
+}
+
+const playRow = (row) => tapScale(row.desc, row.keys, row.card);
+
+/** Long-press (or right-click / context-menu key) on target calls onHold(pressed element); the release is not a tap. */
+function addHold(target, onHold) {
+  let timer = null, x0 = 0, y0 = 0, from = null;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  target.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    chart.suppress = false;
+    x0 = e.clientX; y0 = e.clientY;
+    from = e.target;
+    cancel();
+    timer = setTimeout(() => {
+      timer = null;
+      chart.suppress = true;
+      if (navigator.vibrate) navigator.vibrate(12);
+      onHold(from);
+    }, HOLD_MS);
+  });
+  // Scrolling is not a hold.
+  target.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) cancel(); });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) target.addEventListener(t, cancel);
+  target.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    cancel();
+    onHold(e.target);
+  });
+}
+
+function openChords(row) {
+  stopRun();
+  const sheet = $('chords-sheet');
+  if (sheet.open) return;
+  const desc = row.desc;
   const n = desc.notes;
-  const list = $('chart-cards');
-  list.replaceChildren();
+  $('chords-title').textContent = `${desc.title} chords`;
+  const strip = $('chord-strip');
+  strip.replaceChildren();
   desc.chords.forEach((c, i) => {
     const names = [n[i], n[(i + 2) % 7], n[(i + 4) % 7]].map((x) => x.name);
     const r = (desc.tonic + c.rootStep) % 12;
@@ -958,15 +975,25 @@ function buildChordCards() {
     paintKeys(keys, new Map(idx.map((k, j) => [k, names[j]])), new Set([r]));
     const card = el('button', 'kcard');
     card.type = 'button';
-    card.setAttribute('aria-label', `Play ${n[i].name} ${QUALITY_WORD[c.quality]}, the ${c.roman} chord in ${desc.title}: ${names.join(', ')}`);
+    card.setAttribute('aria-label', `Play ${n[i].name} ${QUALITY_WORD[c.quality]}, the ${c.roman} chord: ${names.join(', ')}`);
     const head = el('span', 'kc-head');
     head.append(el('span', 'kc-rn', c.roman), el('span', 'kc-name', c.name), el('span', 'kc-notes', names.join(' · ')));
     card.append(head, kb);
     card.addEventListener('click', () => tapChord(desc, c, keys, idx, card));
     const li = el('li');
     li.append(card);
-    list.append(li);
+    strip.append(li);
   });
+  if (typeof sheet.showModal === 'function') sheet.showModal();
+  else sheet.setAttribute('open', '');
+  strip.scrollLeft = 0;
+}
+
+function closeChords() {
+  const sheet = $('chords-sheet');
+  stopRun();
+  if (typeof sheet.close === 'function') sheet.close();
+  else sheet.removeAttribute('open');
 }
 
 function setHits(keys, idxs) {
@@ -1007,47 +1034,30 @@ function tapChord(desc, c, keys, idx, card) {
   chart.timers.push(setTimeout(stopRun, 1500));
 }
 
-const foundKey = () => {
-  const d = state.current && state.current.desc;
-  return d && (d.scaleId === 'major' || d.scaleId === 'minor') ? d : null;
-};
-
 /** Mark the key Tonic found (plain major or minor only: modes have other notes and chords). */
 function markChartKey() {
   const d = foundKey();
-  const hit = d && d.quality === chart.quality ? d.tonic : -1;
   for (const r of chart.rows) {
-    r.card.classList.toggle('here', r.tonic === hit);
-    r.tag.hidden = r.tonic !== hit;
+    const on = !!d && d.tonic === r.tonic;
+    r.card.classList.toggle('here', on);
+    r.tag.hidden = !on;
   }
-  for (const p of chart.picks) p.b.classList.toggle('found', p.tonic === hit);
   const now = $('chart-now');
   now.replaceChildren();
-  if (hit >= 0) now.append(el('b', '', `Tonic found ${d.title}.`), ' ');
-  now.append(CHART_TEXT[chart.view].hint);
+  if (d) now.append(el('b', '', `Tonic found ${d.title}.`), ' ');
+  now.append('Tap a scale to hear it. Hold one to see its chords.');
 }
 
-function updatePads() {
-  for (const [id, view] of [['scales-btn', 'scales'], ['chords-btn', 'chords']]) {
-    const on = chart.open && chart.view === view;
-    $(id).classList.toggle('active', on);
-    $(id).setAttribute('aria-pressed', String(on));
-  }
+function updatePad() {
+  $('scales-btn').classList.toggle('active', chart.open);
+  $('scales-btn').setAttribute('aria-pressed', String(chart.open));
 }
 
-/** Scales and Chords pads: open that view, switch to it, or close it if it's already showing. */
-function showChart(view) {
-  if (chart.open && chart.view === view) { closeChart(); return; }
-  if (!chart.open) {
-    // Start on the key Tonic found, if any.
-    const d = foundKey();
-    if (d) { chart.quality = d.quality; chart.key = d.tonic; }
-  }
+function showChart() {
   chart.open = true;
-  chart.view = view;
   $('app').classList.add('chart-open');
   $('chart').hidden = false;
-  updatePads();
+  updatePad();
   buildChart();
   window.scrollTo(0, 0);
   $('chart-title').focus({ preventScroll: true });
@@ -1057,19 +1067,30 @@ function showChart(view) {
 
 function closeChart(returnFocus) {
   if (!chart.open) return;
-  const view = chart.view;
   chart.open = false;
-  stopRun();
+  closeChords();
   $('app').classList.remove('chart-open');
   $('chart').hidden = true;
-  updatePads();
-  if (returnFocus) $(view === 'scales' ? 'scales-btn' : 'chords-btn').focus();
+  updatePad();
+  if (returnFocus) $('scales-btn').focus();
 }
 
-function setChartQuality(q) {
-  if (q === chart.quality) return;
-  chart.quality = q;
-  buildChart();
+function wireChart() {
+  $('scales-btn').addEventListener('click', () => (chart.open ? closeChart() : showChart()));
+  $('chart-close').addEventListener('click', () => closeChart(true));
+  const sheet = $('chords-sheet');
+  $('chords-close').addEventListener('click', closeChords);
+  // Tap outside the sheet to close it (only a tap that starts outside, not the hold's release).
+  let downOutside = false;
+  sheet.addEventListener('pointerdown', (e) => { downOutside = e.target === sheet; });
+  sheet.addEventListener('click', (e) => {
+    if (e.target === sheet && downOutside) closeChords();
+    downOutside = false;
+  });
+  sheet.addEventListener('close', () => { stopRun(); chart.suppress = false; });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && chart.open && !sheet.open) closeChart(true);
+  });
 }
 
 /* ---------- Wake lock, install, service worker ---------- */
@@ -1094,7 +1115,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 window.addEventListener('appinstalled', () => { $('install').hidden = true; });
 
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.11.0';
 
 /* Updates: a new service worker installs in the background and waits; we offer Refresh. */
 function showUpdateToast(worker) {
@@ -1170,14 +1191,7 @@ function init() {
     else if (state.mode === 'idle') { closeChart(); startListening(); }
   });
   $('pick').addEventListener('click', () => { closeChart(); $('file').click(); });
-  $('scales-btn').addEventListener('click', () => showChart('scales'));
-  $('chords-btn').addEventListener('click', () => showChart('chords'));
-  $('chart-close').addEventListener('click', () => closeChart(true));
-  $('chart-major').addEventListener('click', () => setChartQuality('major'));
-  $('chart-minor').addEventListener('click', () => setChartQuality('minor'));
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && chart.open) closeChart(true);
-  });
+  wireChart();
   $('file').addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
     e.target.value = '';

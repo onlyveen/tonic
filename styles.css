@@ -267,7 +267,7 @@ h1, h2, p { margin: 0; }
 .seg button[aria-pressed="true"] .sp { color: #5f5f5f; }
 .seg .sp b { font-weight: 500; color: var(--signal); }
 
-/* ---------- Scales / Chords chart (last two pads) ---------- */
+/* ---------- Scales chart (last pad) ---------- */
 .app.chart-open .top, .app.chart-open .deck { display: none; }
 .chart-head {
   background: var(--paper); color: var(--ink);
@@ -280,51 +280,67 @@ h1, h2, p { margin: 0; }
 .chart-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(40px, 11vw, 50px); line-height: 1.02; letter-spacing: -0.01em; text-wrap: balance; outline: none; }
 .chart-lead { font-size: 15px; line-height: 1.45; color: #5f5f5f; max-width: 32ch; text-wrap: balance; margin-bottom: 6px; }
 
-.toggle { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1.5px solid var(--ink); border-radius: 12px; overflow: hidden; }
-.toggle button { min-height: 46px; padding: 0 8px; border: 0; background: transparent; color: var(--ink); font: 500 14px/1.2 var(--font-mono); cursor: pointer; transition: background-color 0.15s, color 0.15s; }
-.toggle button + button { border-left: 1.5px solid var(--ink); }
-.toggle button:hover { background: rgba(0, 0, 0, 0.05); }
-.toggle button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-.toggle button:focus-visible { outline: 2px solid var(--signal); outline-offset: -4px; }
-
-/* Key picker for the chords view: 12 keys in two rows */
-.keypick { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 2px; }
-.keypick button {
-  position: relative; min-height: 44px; padding: 0; border: 1.5px solid #cfcfcf; border-radius: 10px;
-  background: #fff; color: var(--ink); font: 500 15px/1 var(--font-body); cursor: pointer;
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
-}
-.keypick button:hover { border-color: var(--ink); }
-.keypick button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
-.keypick button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-/* Small dot: the key Tonic found */
-.keypick button.found::after { content: ""; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--signal); }
-.keypick button.found[aria-pressed="true"]::after { background: #fff; }
-
 .chart-body { padding: 22px max(14px, env(safe-area-inset-right)) 18px max(14px, env(safe-area-inset-left)); display: grid; gap: 12px; }
 .chart-now { font-size: 14px; line-height: 1.45; color: var(--grey-soft); padding: 0 4px; }
 .chart-now b { font-weight: 500; color: #fff; }
 
-/* One card per scale or chord: name, notes, and a keyboard with its keys lit */
+/* One card per key (scale) or chord: name, notes, and a keyboard with its keys lit */
 .kcards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .kcards li { display: grid; }
 .kcard {
-  width: 100%; display: grid; gap: 10px; padding: 12px 12px 12px; text-align: left;
-  border: 0; border-radius: 20px; background: var(--card); color: #fff; cursor: pointer;
-  transition: box-shadow 0.15s, transform 0.08s;
+  width: 100%; display: grid; gap: 10px; padding: 12px; text-align: left;
+  border: 0; border-radius: 20px; background: var(--card); color: #fff;
+  transition: box-shadow 0.15s, transform 0.12s;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
+button.kcard { cursor: pointer; }
 .kcard:active { transform: scale(0.99); }
 .kcard:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .kcard.here { box-shadow: inset 0 0 0 2px #fff; }
 .kcard.playing { box-shadow: inset 0 0 0 2px var(--signal); }
-.kc-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 0 2px; }
+.kc-head { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 2px; }
 .kc-rn { flex: none; min-width: 34px; font: italic 400 22px/1 var(--font-display); color: var(--signal); }
 .kc-name { font: 400 17px/1.25 var(--font-mono); color: #fff; }
-.kc-tag { flex: none; padding: 2px 7px; border-radius: 999px; background: #fff; color: var(--ink); font: 500 10px/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; align-self: center; }
+.kc-tag { flex: none; margin-left: auto; padding: 2px 7px; border-radius: 999px; background: #fff; color: var(--ink); font: 500 10px/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
 .kc-notes { margin-left: auto; text-align: right; font: 400 13px/1.3 var(--font-mono); color: var(--grey-soft); }
-.kc-sub { display: block; font: 400 12px/1.3 var(--font-mono); color: var(--grey); padding: 0 2px; margin-top: -4px; }
+.kc-sub { font: 400 12px/1.3 var(--font-mono); color: var(--grey); padding: 0 2px; }
+
+/* Major / minor switch on top of each scale */
+.qual { display: grid; grid-template-columns: repeat(2, auto); border: 1.5px solid #fff; border-radius: 10px; overflow: hidden; }
+.qbtn { min-height: 38px; padding: 0 12px; border: 0; background: transparent; color: #fff; font: 500 13.5px/1.2 var(--font-mono); cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.qbtn + .qbtn { border-left: 1.5px solid #fff; }
+.qbtn[aria-pressed="true"] { background: #fff; color: var(--ink); }
+.qbtn:focus-visible { outline: 2px solid var(--signal); outline-offset: -4px; }
+.kb-btn { display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.kb-btn:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
 
 .chart-legend { font-size: 13.5px; line-height: 1.45; color: var(--grey); padding: 0 4px; }
+
+/* ---------- Chords sheet (hold a scale) ---------- */
+.sheet {
+  width: min(440px, 100%); max-width: 100%; margin: auto auto 0; padding: 0; border: 0;
+  border-radius: 28px 28px 0 0; background: var(--paper); color: var(--ink);
+  box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, 0.6);
+}
+.sheet[open] { animation: sheet-in 0.24s ease-out; }
+@keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
+.sheet::backdrop { background: rgba(0, 0, 0, 0.55); }
+@media (min-width: 600px) { .sheet { margin: auto; border-radius: 28px; } }
+.sheet-inner { display: grid; justify-items: center; gap: 12px; text-align: center; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); }
+.sheet-grip { width: 38px; height: 5px; border-radius: 3px; background: #cfcfcf; margin-bottom: 4px; }
+.sheet-label { font: 400 11px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #6b6b6b; }
+.sheet-title { font: 400 34px/1.05 var(--font-display); margin: -4px 0 4px; }
+.sheet-sub { font-size: 14px; line-height: 1.4; color: #5f5f5f; margin-top: -6px; text-wrap: balance; }
+/* Horizontal strip of chord cards */
+.chord-strip {
+  list-style: none; margin: 4px -18px 0; padding: 2px 18px 6px; width: calc(100% + 36px);
+  display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 18px;
+  overscroll-behavior-x: contain; scrollbar-width: none; text-align: left;
+}
+.chord-strip::-webkit-scrollbar { display: none; }
+.chord-strip li { flex: 0 0 80%; display: grid; scroll-snap-align: start; }
+.sheet-cancel { width: 100%; min-height: 48px; margin-top: 4px; border: 0; border-radius: 999px; background: #e4e4e4; color: var(--ink); font-weight: 600; cursor: pointer; }
+.sheet-cancel:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 
 /* ---------- Update toast ---------- */
 .toast {
@@ -349,7 +365,7 @@ h1, h2, p { margin: 0; }
 /* ---------- Transport ---------- */
 .transport {
   position: sticky; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
   padding: 18px max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   background: linear-gradient(to top, var(--black) 72%, rgba(10, 10, 10, 0));
   margin-top: auto;
@@ -363,6 +379,7 @@ h1, h2, p { margin: 0; }
 }
 .pad:active, .pad.on { transform: translateY(1px); background: linear-gradient(180deg, #d6d6d6 0%, #ececec 100%); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.22); }
 .pad[disabled] { opacity: 0.45; cursor: default; }
+.pad { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .pad.active { transform: translateY(1px); background: linear-gradient(180deg, #d6d6d6 0%, #ececec 100%); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.22); }
 .pad.active .knob, .pad.active .pad-label { color: var(--red); }
 .knob {

@@ -43,7 +43,7 @@
               <li><span class="n">01</span><p><b>Tap Listen</b><span>Play a song or sing near your phone. A first read comes in about 6 seconds; give it 20 for modes like Dorian.</span></p></li>
               <li><span class="n">02</span><p><b>Or pick a file</b><span>Tap File to analyze a song saved on your device.</span></p></li>
               <li><span class="n">03</span><p><b>Read the result</b><span>Key, scale, notes, chords and the closest alternatives. Tap a chord to hear it.</span></p></li>
-              <li><span class="n">04</span><p><b>Browse scales and chords</b><span>Tap Scales or Chords to see every major and minor key on a keyboard.</span></p></li>
+              <li><span class="n">04</span><p><b>Browse every key</b><span>Tap Scales to see and hear every major and minor scale. Hold one to see its chords.</span></p></li>
             </ol>
           </div>
           <p class="intro-note">Audio stays on this device</p>
@@ -128,7 +128,7 @@
         </details>
       </section>
 
-      <!-- Scales and chords of every major and minor key, drawn on keyboards -->
+      <!-- Scales of every key on keyboards; hold a scale for its chords -->
       <section class="chart" id="chart" aria-labelledby="chart-title" hidden>
         <div class="chart-head">
           <div class="chart-bar">
@@ -139,19 +139,26 @@
             </button>
           </div>
           <h1 class="chart-title" id="chart-title" tabindex="-1">Scales in every key</h1>
-          <p class="chart-lead" id="chart-lead"></p>
-          <div class="toggle" role="group" aria-label="Kind of key">
-            <button type="button" id="chart-major" aria-pressed="true">Major keys</button>
-            <button type="button" id="chart-minor" aria-pressed="false">Minor keys</button>
-          </div>
-          <div class="keypick" id="keypick" role="group" aria-label="Key" hidden></div>
+          <p class="chart-lead">Each key's major and minor scale, lit on a keyboard. Hold a scale to see its chords.</p>
         </div>
         <div class="chart-body">
           <p class="chart-now" id="chart-now" aria-live="polite"></p>
           <ul class="kcards" id="chart-cards"></ul>
-          <p class="chart-legend" id="chart-legend"></p>
+          <p class="chart-legend">The dots mark the home note. Major scales step whole, whole, half, whole, whole, whole, half (W W H W W W H). Natural minor steps W H W W H W W.</p>
         </div>
       </section>
+
+      <!-- Chords of one scale, opened by holding that scale -->
+      <dialog class="sheet" id="chords-sheet" aria-labelledby="chords-title">
+        <div class="sheet-inner">
+          <span class="sheet-grip" aria-hidden="true"></span>
+          <p class="sheet-label">Chords</p>
+          <h2 class="sheet-title" id="chords-title">C major</h2>
+          <p class="sheet-sub">The 7 chords in this key. Swipe for more, tap one to hear it.</p>
+          <ul class="chord-strip" id="chord-strip"></ul>
+          <button type="button" class="sheet-cancel" id="chords-close">Close</button>
+        </div>
+      </dialog>
 
       <div class="toast" id="update-toast" role="status" aria-live="polite" hidden>
         <img src="icons/brand/mark-ink.svg" alt="" width="28" height="28">
@@ -187,12 +194,6 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 18.5h4v-3.6h4v-3.6h4V7.7h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </span>
           <span class="pad-label">Scales</span>
-        </button>
-        <button type="button" class="pad" id="chords-btn" aria-label="Chords in every key" aria-pressed="false" aria-controls="chart">
-          <span class="knob">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="10.8" cy="17" rx="2.8" ry="2" transform="rotate(-20 10.8 17)" fill="currentColor"/><ellipse cx="10.8" cy="12.6" rx="2.8" ry="2" transform="rotate(-20 10.8 12.6)" fill="currentColor"/><ellipse cx="10.8" cy="8.2" rx="2.8" ry="2" transform="rotate(-20 10.8 8.2)" fill="currentColor"/><path d="M13.45 16.3V3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          </span>
-          <span class="pad-label">Chords</span>
         </button>
         <input type="file" id="file" accept="audio/*,video/mp4,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" hidden>
       </nav>
